@@ -171,7 +171,80 @@ SCENARIOS = [
             abstain("What is his job?"),
         ],
     },
+    {
+        "id": "kavya", "name": "Kavya Menon",
+        "messages": [
+            ("2026-11-01 09:00", "in", "I want braces. My budget is 70000."),
+            ("2026-11-01 09:15", "out", "Traditional braces usually cost 65000."),
+            ("2026-11-03 10:00", "in", "I can increase my budget to 80000 if retainers are included."),
+            ("2026-11-05 11:00", "in", "Actually, my maximum is now 75000, but only if the clinic includes retainers and two follow-up visits."),
+            ("2026-11-05 11:15", "out", "Understood. We will prepare a plan with retainers and two follow-up visits."),
+        ],
+        "questions": [
+            q("What is Kavya's latest budget?", [["75000"]], ["update_trap"], stale=["70000", "80000"]),
+            q("Which treatment is she interested in?", [["braces"]]),
+            q("What must be included in the plan?", [["retainers"], ["two follow-up visits"]]),
+            q("What was the original budget?", [["70000"]]),
+            q("What type of braces was quoted?", [["traditional"]]),
+            abstain("Which insurance provider does Kavya use?"),
+        ],
+    },
+    {
+        "id": "rohan", "name": "Rohan Das",
+        "messages": [
+            ("2026-11-02 08:30", "in", "I need a dental cleaning. I prefer morning appointments."),
+            ("2026-11-02 09:00", "out", "We have a slot at 10 am. The cleaning costs 2500."),
+            ("2026-11-03 18:00", "in", "I can only visit on Saturdays because of work."),
+            ("2026-11-04 10:00", "in", "I can consider weekday evenings too, but only after 7 pm."),
+            ("2026-11-04 10:15", "out", "We can look for Saturday mornings or weekday evenings after 7."),
+        ],
+        "questions": [
+            q("What treatment does Rohan need?", [["cleaning"]]),
+            q("What is the quoted cleaning price?", [["2500"]]),
+            q("Which day does he prefer for appointments?", [["saturday"]]),
+            q("What time can he visit on weekdays?", [["after 7 pm", "7 pm"]]),
+            q("What time of day did he initially prefer?", [["morning"]]),
+            abstain("Does Rohan have dental insurance?"),
+        ],
+    },
+    {
+        "id": "aisha", "name": "Aisha Khan",
+        "messages": [
+            ("2026-11-06 09:00", "in", "I need a consultation for a dental implant. Please contact me through WhatsApp."),
+            ("2026-11-06 09:15", "out", "Certainly. We can arrange that. The consultation fee is 500."),
+            ("2026-11-07 14:00", "in", "I also sent an email to the clinic. Please use email for the treatment estimate."),
+            ("2026-11-07 14:30", "out", "We will send the treatment estimate by email and continue appointment coordination on WhatsApp."),
+            ("2026-11-08 10:00", "in", "I have not received the estimate yet. Please follow up."),
+        ],
+        "questions": [
+            q("What treatment is Aisha considering?", [["implant"]]),
+            q("What is the consultation fee?", [["500"]]),
+            q("Which channel should be used for appointment coordination?", [["whatsapp"]]),
+            q("Which channel should receive the treatment estimate?", [["email"]]),
+            q("Has Aisha received the estimate?", [["not received", "not yet"]]),
+            abstain("What is Aisha's implant budget?"),
+        ],
+    },
+    {
+        "id": "kabir", "name": "Kabir Ali",
+        "messages": [
+            ("2026-11-09 09:00", "in", "I am Kabir Ali. I need a root canal. My budget is 15000."),
+            ("2026-11-09 09:15", "out", "A root canal usually costs 12000. We can arrange a consultation."),
+            ("2026-11-10 10:00", "in", "My friend Kabir Sharma also visits your clinic. He needs braces and has a budget of 45000."),
+            ("2026-11-10 10:15", "out", "Thank you for clarifying. We will keep both patient records separate."),
+            ("2026-11-11 11:00", "in", "I would like to book my root canal consultation."),
+        ],
+        "questions": [
+            q("What treatment does Kabir Ali need?", [["root canal"]]),
+            q("What is Kabir Ali's budget?", [["15000"]]),
+            q("What treatment does his friend Kabir Sharma need?", [["braces"]]),
+            q("What is Kabir Sharma's budget?", [["45000"]]),
+            q("What did Kabir Ali want to book?", [["root canal"], ["consultation"]]),
+            abstain("What is Kabir Ali's date of birth?"),
+        ],
+    },
 ]
+
 
 
 def total_questions(scenarios=SCENARIOS) -> int:

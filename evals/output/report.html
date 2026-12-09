@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ClinicMind evals</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#fff;--fg:#1d2330;--muted:#5d6678}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--fg:#e6e9f0;--muted:#99a1b3}}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}
+svg{width:100%;height:auto} .lbl,.val{font:13px system-ui,sans-serif;fill:var(--fg)} .val{fill:var(--muted)}
+pre{white-space:pre-wrap;color:var(--muted);font-size:12px}
+</style></head><body><h1>ClinicMind memory evals</h1><h3>Accuracy (higher is better)</h3><svg viewBox="0 0 620 66" role="img" aria-label="Accuracy (higher is better)"><text x="0" y="49" class="lbl">memory</text><rect x="120" y="34" width="360" height="22" rx="3" fill="#2a9d6f"/><text x="488" y="50" class="val">100%</text></svg><h3>Average prompt tokens per question (lower is cheaper)</h3><svg viewBox="0 0 620 66" role="img" aria-label="Average prompt tokens per question (lower is cheaper)"><text x="0" y="49" class="lbl">memory</text><rect x="120" y="34" width="360" height="22" rx="3" fill="#2a9d6f"/><text x="488" y="50" class="val">448</text></svg><h3>p95 latency (lower is faster)</h3><svg viewBox="0 0 620 66" role="img" aria-label="p95 latency (lower is faster)"><text x="0" y="49" class="lbl">memory</text><rect x="120" y="34" width="360" height="22" rx="3" fill="#2a9d6f"/><text x="488" y="50" class="val">39873 ms</text></svg><h3>Stale answers (lower is better)</h3><svg viewBox="0 0 620 66" role="img" aria-label="Stale answers (lower is better)"><text x="0" y="49" class="lbl">memory</text><rect x="120" y="34" width="2" height="22" rx="3" fill="#2a9d6f"/><text x="130" y="50" class="val">0%</text></svg><h3>Details</h3><pre># ClinicMind memory evals
+
+| Strategy | Accuracy | Stale answers | Avg prompt tokens | p50 latency | p95 latency | Answer cost (USD) | Setup tokens | Errors |
+|---|---|---|---|---|---|---|---|---|
+| memory | 100% (12/12) | 0% | 448.0 | 5382 ms | 39873 ms | 0.0000 | 8578 | 0 |
+
+## Accuracy by question type
+
+| Strategy | abstain | commitment | update_trap |
+|---|---|---|---|
+| memory | 100% | 100% | 100% |
+
+## Notes
+
+- Scoring is deterministic string matching (no LLM judge), so results are reproducible.
+- &#x27;Stale&#x27; = the answer states an outdated value as current (for example the old budget).
+- Latency is end to end: for `memory` it includes embedding the question and the database search.
+- Setup tokens are the one-off cost of building summaries or memories; answer tokens are per question.
+- Small dataset: results show direction, not proof. Add scenarios in evals/fixtures.py.
+</pre></body></html>

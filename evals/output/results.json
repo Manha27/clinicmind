@@ -1,0 +1,21 @@
+{
+  "memory": {
+    "errors": 0,
+    "correct": 12,
+    "accuracy": 1.0,
+    "questions": 12,
+    "stale_rate": 0.0,
+    "setup_calls": 28,
+    "p50_latency_ms": 5382,
+    "p95_latency_ms": 39873,
+    "accuracy_by_tag": {
+      "abstain": 1.0,
+      "commitment": 1.0,
+      "update_trap": 1.0
+    },
+    "answer_cost_usd": 0.0,
+    "avg_prompt_tokens": 448.0,
+    "setup_prompt_tokens": 6727,
+    "setup_completion_tokens": 1851
+  }
+}

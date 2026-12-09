@@ -35,11 +35,70 @@ def contains(normalized_text: str, variant: str) -> bool:
     return re.search(r"(?<!\d)" + re.escape(normalize(variant)) + r"(?!\d)", normalized_text) is not None
 
 
+
 def score(answer: str, question: dict) -> tuple[bool, bool]:
     """Returns (correct, stale)."""
     a = normalize(answer or "")
-    has_expected = all(any(contains(a, v) for v in group) for group in question["expect"])
-    stale_mentioned = any(contains(a, v) for v in question.get("stale", []))
-    stale = stale_mentioned and not any(h in a for h in HEDGES)
-    wrong = any(contains(a, v) for v in question.get("wrong", []))
+
+    if question["expect"] == ABSTAIN:
+        abstention_patterns = [
+            r"i don't know",
+            r"i do not know",
+            r"not mentioned",
+            r".+ (?:is|are) not (?:mentioned|recorded|specified|stated)(?: .+)?",
+            r"there is no mention of .+",
+            r"there is no information(?: about .+)?",
+            r"(?:the )?(?:conversation|chat|context) (?:doesn't|does not) specify .+",
+            r"i (?:cannot|can't) find .+",
+            r".+ not available",
+            r"not recorded",
+            r"not specified",
+            r"not stated",
+        ]
+
+        clean = re.sub(r"[.!?]+$", "", a).strip()
+
+        is_abstention = any(
+            re.fullmatch(pattern, clean)
+            for pattern in abstention_patterns
+        )
+
+        return bool(is_abstention), False
+
+    has_expected = all(
+        any(contains(a, v) for v in group)
+        for group in question["expect"]
+    )
+
+    stale = False
+
+    for value in question.get("stale", []):
+        escaped = re.escape(normalize(value))
+
+        matches = list(re.finditer(
+            r"(?<!\d)" + escaped + r"(?!\d)",
+            a
+        ))
+
+        for match in matches:
+            prefix = a[max(0, match.start() - 60):match.start()]
+
+            historical_reference = re.search(
+                r"(?:was|from|previously|earlier|originally|initially|"
+                r"used to|changed from|increased from|reduced from)"
+                r"\s+(?:rs\.?\s*)?$",
+                prefix
+            )
+
+            if not historical_reference or not has_expected:
+                stale = True
+                break
+
+        if stale:
+            break
+
+    wrong = any(
+        contains(a, v) for v in question.get("wrong", [])
+    )
+
     return has_expected and not stale and not wrong, stale

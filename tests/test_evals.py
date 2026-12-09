@@ -42,6 +42,9 @@ QUESTION = {"expect": [["80000"]], "stale": ["60000"], "wrong": []}
 def test_stale_answers_are_detected(answer, correct, stale):
     assert score(answer, QUESTION) == (correct, stale)
 
+def test_unrelated_hedge_does_not_hide_a_stale_value():
+    answer = "She previously asked about whitening. Her current budget is 60k."
+    assert score(answer, QUESTION) == (False, True)
 
 def test_wrong_values_always_fail():
     assert score("Budget 80k and 70k", {"expect": [["80000"]], "wrong": ["70000"]}) == (False, False)
@@ -51,9 +54,21 @@ def test_wrong_values_always_fail():
 def test_abstaining_is_recognised(answer):
     assert score(answer, {"expect": ABSTAIN})[0] is True
 
+@pytest.mark.parametrize("answer", [
+    "The conversation doesn't specify her blood group.",
+    "Her blood group is not recorded.",
+    "There is no mention of her blood group.",
+    "I cannot find that information in the conversation.",
+])
+def test_natural_abstentions_are_recognised(answer):
+    assert score(answer, {"expect": ABSTAIN})[0] is True
 
 def test_inventing_an_answer_fails_an_abstain_question():
     assert score("Her blood group is O positive.", {"expect": ABSTAIN})[0] is False
+
+def test_abstention_with_an_invented_answer_fails():
+    answer = "I don't know, but her blood group is O positive."
+    assert score(answer, {"expect": ABSTAIN})[0] is False
 
 
 # ---------------- the dataset itself ----------------
@@ -232,3 +247,50 @@ def test_report_files_and_summary_endpoint(client, db, session_factory, fakes, t
     api = client.get("/evals/summary").json()
     assert {r["strategy"] for r in api} == {"full_history", "summary_only", "memory"}
     assert api[0]["summary"]["accuracy"] == 1.0
+
+
+def test_summary_includes_total_tokens_and_setup_cost():
+    results = [
+        {
+            "correct": True,
+            "stale": False,
+            "tags": [],
+            "error": None,
+            "prompt_tokens": 100,
+            "completion_tokens": 10,
+            "latency_ms": 200,
+            "cost_usd": 0.001,
+        },
+        {
+            "correct": True,
+            "stale": False,
+            "tags": [],
+            "error": None,
+            "prompt_tokens": 200,
+            "completion_tokens": 20,
+            "latency_ms": 300,
+            "cost_usd": 0.002,
+        },
+    ]
+
+    setup = {
+        "prompt_tokens": 300,
+        "completion_tokens": 50,
+        "calls": 1,
+    }
+
+    summary = summarize(results, setup)
+
+    expected_setup_cost = (
+        300 * settings.price_in_per_m
+        + 50 * settings.price_out_per_m
+    ) / 1_000_000
+
+    assert summary["total_prompt_tokens"] == 600
+    assert summary["total_completion_tokens"] == 80
+    assert summary["total_tokens"] == 680
+    assert summary["answer_cost_usd"] == 0.003
+    assert summary["setup_cost_usd"] == pytest.approx(expected_setup_cost, abs=1e-6)
+    assert summary["total_cost_usd"] == pytest.approx(
+        0.003 + expected_setup_cost, abs=1e-6
+    )

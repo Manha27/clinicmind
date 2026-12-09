@@ -1,7 +1,7 @@
-"""Run the evals:   python -m evals.run            (all strategies, all 48 questions)
+"""Run the evals:   python -m evals.run            (all strategies, all 72 questions)
                    python -m evals.run --leads 2 --strategies memory --sleep 2
 
-Uses your LLM quota: roughly 3 x 48 answer calls plus the memory-building calls.
+Uses your LLM quota: roughly 3 x 72 answer calls plus the memory-building calls.
 Use --sleep to stay under free-tier rate limits. Results go to the database, to
 evals/output/report.md, report.html and results.json.
 """

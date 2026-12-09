@@ -78,6 +78,10 @@ Run the evaluation using:
 ```powershell
 python -m evals.run --leads 2 --strategies memory --sleep 2
 ```
+The committed sample report was generated using `--leads 2`, so it
+covers 2 scenarios and 12 questions. It is a quick demonstration run,
+not a full 72-question evaluation. The complete fixture dataset contains
+12 scenarios and 72 questions.
 
 The evaluation command above runs the memory strategy for a small number of leads; use the evaluation runner's supported options when comparing strategies.
 

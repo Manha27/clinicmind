@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache/
+# local tool output and editor settings
+pytest_out.txt
+*.log
+.vscode/

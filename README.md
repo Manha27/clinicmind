@@ -174,6 +174,104 @@ python -m app.worker
 
 The worker processes queued jobs, including message-to-memory processing.
 
+## Setup — Linux (Ubuntu)
+
+The following instructions use Ubuntu with Python 3.10+ (Python 3.12 is recommended), Docker Engine and the Docker Compose plugin.
+
+### 1. Install system prerequisites
+
+```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip
+```
+
+Install Docker Engine and the Docker Compose plugin using the [official Docker instructions](https://docs.docker.com/engine/install/ubuntu/). Confirm that both are available:
+
+```bash
+docker --version
+docker compose version
+```
+
+If your user does not have permission to run Docker, follow Docker's post-installation steps or prefix Docker commands with `sudo`.
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/Manha27/clinicmind.git
+cd clinicmind
+```
+
+### 3. Create and activate a virtual environment
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Upgrade pip and install the project dependencies:
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+Set at least a valid `GEMINI_API_KEY` and a non-placeholder `WEBHOOK_SECRET`. The example `DATABASE_URL` matches the database service in the supplied Docker Compose file. Configure optional integration credentials only when using those integrations.
+
+Keep `.env` private; never commit API keys or secrets.
+
+### 5. Start PostgreSQL with pgvector
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+### 6. Apply migrations and seed synthetic demo data
+
+```bash
+alembic upgrade head
+python -m app.seed
+python -m scripts.seed_demo
+```
+
+Use only synthetic demonstration data.
+
+### 7. Start the API
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open the UI at `http://127.0.0.1:8000/ui/` or the API documentation at `http://127.0.0.1:8000/docs`.
+
+### 8. Start the background worker
+
+Open a second terminal, navigate to the project directory, and activate the environment:
+
+```bash
+cd clinicmind
+source .venv/bin/activate
+python -m app.worker
+```
+
+### 9. Run tests
+
+With the database container running, create the test database if it does not already exist:
+
+```bash
+docker exec -it clinicmind-db psql -U clinicmind -d clinicmind -c "CREATE DATABASE clinicmind_test;"
+python -m pytest -q
+```
+
+The automated tests use mocked model and integration responses where appropriate, so routine test execution does not require live third-party services.
+
 ## Tests
 
 Create the test database if it does not already exist:

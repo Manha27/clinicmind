@@ -75,7 +75,7 @@ You can also test with the MCP Inspector: `npx @modelcontextprotocol/inspector p
 
 ```powershell
 python -m evals.run --leads 2 --strategies memory --sleep 2    # quick trial
-python -m evals.run --sleep 2                                  # everything (about 48 x 3 answers + memory building)
+python -m evals.run --sleep 2                                  # everything (72 questions x 3 strategies, plus memory-building calls)
 ```
 Results go to the database, `evals/output/report.html` and the **Evals** tab. Re-run after changing retrieval
 weights or prompts to see whether it helped. Keep your free-tier rate limit in mind: raise `--sleep` if you see errors.

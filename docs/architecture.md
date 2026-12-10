@@ -63,5 +63,5 @@ flowchart LR
 - Gmail sync only keeps emails from people who are already leads (by design, for privacy).
 - Only text WhatsApp messages are read; other types are stored as placeholders.
 - Retrieval weights and similarity thresholds are untuned defaults.
-- The eval set is small (8 patients, 48 questions): it shows direction, not statistical proof.
+- The eval set is small (12 scenarios, 72 questions): it shows direction, not statistical proof.
 - The UI has no login; this is a single-organisation demo.

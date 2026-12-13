@@ -56,7 +56,7 @@ select{font:inherit;color:var(--ink);background:white;border:1px solid #dce5e1;b
       <button data-view="conversations"><span class="ico">▤</span>Conversations</button>
       <button data-view="patients"><span class="ico">♙</span>Patients</button>
       <button data-view="memory"><span class="ico">◈</span>Patient memory</button>
-      <button data-view="activity"><span class="ico">↻</span>Memory activity</button><button data-view="tasks"><span class="ico">☑</span>Follow-ups</button><button data-view="integrations"><span class="ico">↗</span>Integrations</button><button data-view="evaluation"><span class="ico">▥</span>Evaluation</button><button data-view="assistant"><span class="ico">✳</span>AI assistant</button>
+      <button data-view="activity"><span class="ico">↻</span>Memory activity</button><button data-view="tasks"><span class="ico">☑</span>Follow-ups</button><button data-view="integrations"><span class="ico">↗</span>Integrations</button><button data-view="assistant"><span class="ico">✳</span>AI assistant</button>
     </nav></div>
 
   </aside>
@@ -64,13 +64,8 @@ select{font:inherit;color:var(--ink);background:white;border:1px solid #dce5e1;b
     <header class="topbar"><div class="crumb">Workspace&nbsp; / &nbsp;<b id="crumb">Overview</b></div><div class="top-actions"><div class="avatar" id="userAvatar">S</div><button id="signOut" class="btn secondary small">Sign out</button></div></header>
     <main class="content">
       <section id="overviewView">
-        <div class="page-head"><div><div class="eyebrow">Clinic operations</div><h1>Patient workspace</h1><p class="sub">Review conversations, reconcile patient memory and retrieve recorded context.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="seedDemo">Load demo patients</button><button class="btn" id="newPatientTop">＋ Add patient</button></div></div>
-        <div class="grid">
-          <article class="stat"><div class="stat-top"><span>Patients in workspace</span><span class="stat-icon">♙</span></div><div class="stat-value" id="patientCount">—</div><div class="stat-note">Records available to your clinic</div></article>
-          <article class="stat"><div class="stat-top"><span>Selected patient notes</span><span class="stat-icon">▤</span></div><div class="stat-value" id="noteCount">—</div><div class="stat-note">Saved conversation entries</div></article>
-          <article class="stat"><div class="stat-top"><span>Active patient facts</span><span class="stat-icon">◈</span></div><div class="stat-value" id="factCount">—</div><div class="stat-note">For the selected patient</div></article>
-          <article class="stat"><div class="stat-top"><span>Awaiting AI review</span><span class="stat-icon">✳</span></div><div class="stat-value" id="pendingCount">—</div><div class="stat-note">Notes not yet processed</div></article>
-        </div>
+        <div class="page-head"><div><div class="eyebrow">Clinic operations</div><h1>Patient workspace</h1><p class="sub">Review conversations, reconcile patient memory and retrieve recorded context.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="newPatientTop">＋ Add patient</button></div></div>
+        
         <div class="columns">
           <section class="panel"><div class="panel-head"><div><h2>Patient directory</h2><p>Choose a record to view its context</p></div><span class="badge" id="directoryCount">0 records</span></div><div class="panel-body"><div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Search patient name or phone"></div><div id="patientList" class="patient-list"><div class="empty">Loading patient records…</div></div></div></section>
           <section class="panel" id="recordPanel"><div class="record-empty"><div><div class="big-icon">✚</div><h3>Your patient workspace</h3><p>Select a patient from the directory to review saved notes, AI-extracted context and ask questions grounded in their record.</p></div></div></section>
@@ -95,7 +90,6 @@ select{font:inherit;color:var(--ink);background:white;border:1px solid #dce5e1;b
         <div class="page-head"><div><div class="eyebrow">Context-aware assistance</div><h1>AI assistant</h1><p class="sub">Ask questions using the selected patient's recorded facts only.</p></div></div>
         <section class="panel"><div class="panel-head"><div><h2 id="assistantPatientTitle">Select a patient</h2><p>Responses are grounded in retrieved patient memories, not medical advice.</p></div><span class="badge">Record-grounded</span></div><div class="panel-body" id="assistantPanel"><div class="empty"><strong>No patient selected</strong>Open a patient record before asking a question.</div></div></section>
       </section>
-      <section id="evaluationView" hidden><div class="page-head"><div><h1>Memory evaluation</h1><p class="sub">Recorded benchmark · synthetic questions · not live telemetry</p></div></div><div class="grid"><article class="stat"><div class="stat-top">Accuracy</div><div class="stat-value">12/12</div></article><article class="stat"><div class="stat-top">Stale answers</div><div class="stat-value">0%</div></article><article class="stat"><div class="stat-top">Mean prompt tokens</div><div class="stat-value">448</div></article><article class="stat"><div class="stat-top">Median latency</div><div class="stat-value">5.38s</div></article></div><section class="panel"><div class="panel-body"><h2>Latest assistant call</h2><p id="liveMetrics">Ask a patient question to view actual model usage for this session.</p><h2>Method and limitations</h2><p>Deterministic string matching on a small synthetic dataset. The saved run covers the memory strategy only; it does not establish comparative or production performance.</p><p><a href="https://github.com/Manha27/clinicmind/blob/main/evals/output/report.md" target="_blank" rel="noopener">Recorded evaluation report</a> · <a href="https://github.com/Manha27/clinicmind/blob/main/docs/architecture.md" target="_blank" rel="noopener">Architecture</a> · <a href="https://github.com/Manha27/clinicmind/tree/main/tests" target="_blank" rel="noopener">Test suite</a></p></div></section></section>
       <section id="activityView" hidden><div class="page-head"><div><h1>Memory activity</h1><p class="sub">Recorded reconciliation decisions for the selected patient.</p></div></div><section class="panel"><div class="panel-body" id="activityPanel"></div></section></section>
       <section id="tasksView" hidden><div class="page-head"><div><h1>Follow-ups</h1><p class="sub">Track clinic commitments for the selected patient.</p></div></div><section class="panel"><div class="panel-body" id="tasksPanel"></div></section></section>
       <section id="integrationsView" hidden><div class="page-head"><div><h1>Integrations</h1><p class="sub">Connected accounts and repository capabilities.</p></div></div><section class="panel"><div class="panel-body" id="integrationsPanel"></div></section></section>
@@ -121,8 +115,8 @@ async function api(path,method='GET',body){
 function showLogin(){ $('appView').hidden=true;$('loginView').hidden=false; }
 function showApp(){ $('loginView').hidden=true;$('appView').hidden=false; }
 function setView(view){
- const names={overview:'Overview',conversations:'Conversations',patients:'Patients',memory:'Patient memory',assistant:'AI assistant',evaluation:'Evaluation',activity:'Memory activity',tasks:'Follow-ups',integrations:'Integrations'};
- ['overview','conversations','patients','memory','assistant','evaluation','activity','tasks','integrations'].forEach(v=>$(v+'View').hidden=v!==view);
+ const names={overview:'Overview',conversations:'Conversations',patients:'Patients',memory:'Patient memory',assistant:'AI assistant',activity:'Memory activity',tasks:'Follow-ups',integrations:'Integrations'};
+ ['overview','conversations','patients','memory','assistant','activity','tasks','integrations'].forEach(v=>$(v+'View').hidden=v!==view);
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $('crumb').textContent=names[view];
  if(['activity','tasks','integrations'].includes(view))renderExtra(view);if(view==='conversations')renderConversations();if(view==='memory')renderMemory();if(view==='assistant')renderAssistant();
@@ -138,7 +132,7 @@ function renderList(target,query=''){
   b.onclick=()=>selectPatient(p.id);list.append(b);
  });
 }
-function refreshLists(){renderList('patientList',$('search').value);renderList('patientList2',$('search2').value);$('patientCount').textContent=patients.length;$('directoryCount').textContent=patients.length+' records';$('directoryCount2').textContent=patients.length+' records'}
+function refreshLists(){renderList('patientList',$('search').value);renderList('patientList2',$('search2').value);$('directoryCount').textContent=patients.length+' records';$('directoryCount2').textContent=patients.length+' records'}
 async function loadPatients(){
  patients=await api('patients');refreshLists();renderConversationPatients();
  if(selectedId&&patients.some(p=>p.id===selectedId))await selectPatient(selectedId,false);
@@ -154,7 +148,7 @@ async function selectPatient(id,changeView=true){
   if(!$('memoryView').hidden)renderMemory();if(!$('assistantView').hidden)renderAssistant();if(!$('conversationsView').hidden)renderConversations();
  }catch(e){toast(e.message,true)}
 }
-function updateStats(d){$('noteCount').textContent=d?d.notes.length:'—';$('factCount').textContent=d?d.facts.filter(f=>f.status==='active').length:'—';$('pendingCount').textContent=d?d.notes.filter(n=>n.pending).length:'—'}
+function updateStats(d){}
 function renderRecord(){
  const p=patients.find(x=>x.id===selectedId);if(!p)return;
  const panel=$('recordPanel');panel.replaceChildren();
@@ -186,7 +180,7 @@ function renderFacts(body){
 }
 function renderAsk(body){
  body.append(node('h3','section-title','Ask about this patient'),node('p','helper','Answers use retrieved active memories from this patient record. If the information is not recorded, the assistant should say so. This is not a medical advice tool.'));
- const form=node('form','ask-box'),input=node('input');input.required=true;input.maxLength=500;input.placeholder='e.g. What appointment preferences has the patient mentioned?';const btn=node('button','btn small','Ask using patient context');btn.type='submit';form.append(input,btn);const answer=node('div','answer');answer.hidden=true;form.onsubmit=async e=>{e.preventDefault();btn.disabled=true;btn.textContent='Retrieving context…';answer.hidden=true;try{const d=await api('patients/'+selectedId+'/ask','POST',{text:input.value});answer.replaceChildren(document.createTextNode(d.answer||'No answer returned.'));if(d.metrics){const m=d.metrics;$('liveMetrics').textContent=m.model+' · '+m.latency_ms+' ms model latency · '+m.prompt_tokens+' input / '+m.completion_tokens+' output tokens · USD '+Number(m.estimated_cost_usd).toFixed(6)+' estimated cost (excludes retrieval).'}answer.hidden=false}catch(err){toast(err.message,true)}finally{btn.disabled=false;btn.textContent='Ask using patient context'}};const examples=node('div','demo-questions');['What is the current budget?','What did the clinic promise?','What is the patient’s blood group?'].forEach(q=>{const b=node('button','btn secondary small',q);b.type='button';b.onclick=()=>{input.value=q;input.focus()};examples.append(b)});body.append(examples,form,answer);
+ const form=node('form','ask-box'),input=node('input');input.required=true;input.maxLength=500;input.placeholder='e.g. What appointment preferences has the patient mentioned?';const btn=node('button','btn small','Ask using patient context');btn.type='submit';form.append(input,btn);const answer=node('div','answer');answer.hidden=true;form.onsubmit=async e=>{e.preventDefault();btn.disabled=true;btn.textContent='Retrieving context…';answer.hidden=true;try{const d=await api('patients/'+selectedId+'/ask','POST',{text:input.value});answer.replaceChildren(document.createTextNode(d.answer||'No answer returned.'));answer.hidden=false}catch(err){toast(err.message,true)}finally{btn.disabled=false;btn.textContent='Ask using patient context'}};const examples=node('div','demo-questions');['What is the current budget?','What did the clinic promise?','What is the patient’s blood group?'].forEach(q=>{const b=node('button','btn secondary small',q);b.type='button';b.onclick=()=>{input.value=q;input.focus()};examples.append(b)});body.append(examples,form,answer);
 }
 function renderMemory(){
  $('memoryPatientTitle').textContent=record?record.name:'Select a patient';const p=$('memoryPanel');p.replaceChildren();if(!record){p.append(node('div','empty','Choose a patient from Overview or Patients.'));return}
@@ -214,7 +208,6 @@ function renderConversations(){
  const extract=node('button','btn secondary small','Extract facts from this conversation');extract.style.marginTop='12px';extract.onclick=async()=>{extract.disabled=true;try{const out=await api('patients/'+selectedId+'/extract','POST',{});toast('Extracted '+out.extracted+' new facts.');await selectPatient(selectedId,false);renderConversations()}catch(err){toast(err.message,true)}finally{extract.disabled=false}};body.append(extract);panel.append(body);
 }
 $('conversationSearch').oninput=renderConversationPatients;
-$('seedDemo').onclick=async()=>{const b=$('seedDemo');b.disabled=true;b.textContent='Preparing demo…';try{const r=await api('demo/seed','POST',{});if(r.seeded){toast('Loaded '+r.seeded+' synthetic patients; '+r.extracted+' facts extracted.'+(r.pending?' '+r.pending+' need extraction retry.':''));}else toast(r.message||'Demo seed skipped.');await loadPatients();if(patients.length){await selectPatient((patients.find(p=>p.demo&&p.name==='Priya Sharma')||patients.find(p=>p.demo)||patients[0]).id,false);setView('conversations')}}catch(e){toast(e.message,true)}finally{b.disabled=false;b.textContent='Load demo patients'}};
 async function renderExtra(view){
  const p=$(view+'Panel');p.replaceChildren(node('p','helper','Loading…'));const id=selectedId;
  try{

@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClinicMind</title>
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#12302e;--line:#cfdcda;--teal:#0f6e66;--red:#a53d33}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:var(--ink);color:#fff}
+main{display:grid;grid-template-columns:280px 1fr;gap:16px;padding:16px;max-width:1150px;margin:auto}@media(max-width:760px){main{grid-template-columns:1fr}}
+section,#login{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}#login{max-width:340px;margin:60px auto}
+input,textarea{width:100%;padding:9px;margin:4px 0;border:1px solid var(--line);border-radius:6px;font:inherit}input[type=checkbox]{width:auto}
+button{font:inherit;border:0;border-radius:6px;padding:8px 13px;background:var(--teal);color:#fff;cursor:pointer}button:disabled{opacity:.5}
+.row{display:block;width:100%;text-align:left;background:none;color:var(--ink);border-bottom:1px solid var(--line);border-radius:0}
+.item{border-left:4px solid var(--teal);padding:6px 10px;margin:8px 0}.off{border-color:var(--red);text-decoration:line-through;opacity:.65}
+.item button{background:none;color:var(--red);padding:0 0 0 10px}#status{color:var(--red);padding:0 20px;min-height:1.5em}[hidden]{display:none!important}
+</style></head><body>
+<header><b>ClinicMind</b><button id="out" hidden>Sign out</button></header><div id="status" role="status"></div>
+<form id="login" hidden><h2>Staff sign in</h2><input id="email" type="email" placeholder="Email" required><input id="password" type="password" placeholder="Password" required><button>Sign in</button></form>
+<main id="app" hidden>
+<div><section><h3>Patients</h3><input id="find" placeholder="Search name or phone"><div id="list"></div></section>
+<section><form id="add"><h3>New patient</h3><input id="name" placeholder="Full name" required minlength="2"><input id="phone" placeholder="Phone"><label><input id="consent" type="checkbox" required> Patient consents to storage and AI processing</label><button>Add patient</button></form></section></div>
+<div id="record" hidden><section><h2 id="who"></h2><form id="note"><textarea id="noteText" rows="3" required maxlength="1500" placeholder="Patient message or staff note"></textarea><button>Save note</button></form><div id="notes"></div></section>
+<section><h3>Extracted facts</h3><p>AI-generated. Check before relying on them, and reject any that are wrong.</p><div id="facts"></div></section>
+<section><form id="ask"><h3>Ask about this patient</h3><input id="q" required maxlength="500"><button>Ask</button></form><p id="answer"></p></section>
+<button id="erase" style="background:var(--red)">Erase patient record</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let all=[],current;
+const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
+function screen(signedIn){$('login').hidden=signedIn;$('app').hidden=$('out').hidden=!signedIn}
+async function api(path,method='GET',body){
+  $('status').textContent=method==='GET'?'':'Working…';
+  const r=await fetch('/api/'+path,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401)screen(false);
+  if(!r.ok){const m=typeof d.detail==='string'?d.detail:'Something went wrong. Try again.';$('status').textContent=m;throw Error(m)}
+  $('status').textContent='';return d;
+}
+function list(){const q=$('find').value.toLowerCase();$('list').replaceChildren(...all.filter(p=>(p.name+' '+p.phone).toLowerCase().includes(q)).map(p=>{const b=el('button','row',p.name+' · '+(p.phone||''));b.onclick=()=>open_(p.id);return b}))}
+async function load(){all=await api('patients');screen(true);list()}
+async function open_(id){
+  if(id!==current){$('answer').textContent='';$('note').reset();$('ask').reset()}
+  current=id;const d=await api('patients/'+id);if(id!==current)return;
+  $('record').hidden=false;$('who').textContent=d.name;
+  $('notes').replaceChildren(...d.notes.map(n=>el('div','item',new Date(n.at).toLocaleString()+' — '+n.text+(n.pending?' (not yet processed)':''))));
+  $('facts').replaceChildren(...d.facts.map(f=>{const n=el('div','item'+(f.status==='active'?'':' off'),f.text);
+    if(f.status==='active'){const b=el('button','','Reject');b.onclick=async()=>{await api(`patients/${id}/facts/${f.id}/reject`,'POST');open_(id)};n.append(b)}return n}));
+}
+const submit=(id,fn)=>$(id).onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await fn()}finally{b.disabled=false}};
+submit('login',async()=>{await api('login','POST',{email:$('email').value,password:$('password').value});$('login').reset();await load()});
+submit('add',async()=>{const p=await api('patients','POST',{name:$('name').value,phone:$('phone').value,consent:$('consent').checked});$('add').reset();await load();await open_(p.id)});
+submit('note',async()=>{const id=current;try{await api(`patients/${id}/notes`,'POST',{text:$('noteText').value});$('note').reset()}finally{if(id===current){const m=$('status').textContent;await open_(id);$('status').textContent=m}}});
+submit('ask',async()=>{const id=current,d=await api(`patients/${id}/ask`,'POST',{text:$('q').value});if(id===current)$('answer').textContent=d.answer+(d.sources.length?' — Based on: '+d.sources.join('; '):'')});
+$('find').oninput=list;
+$('erase').onclick=async()=>{const b=$('erase');if(b.textContent!=='Click again to erase permanently'){b.textContent='Click again to erase permanently';setTimeout(()=>b.textContent='Erase patient record',4000);return}await api('patients/'+current,'DELETE');$('record').hidden=true;await load()};
+$('out').onclick=async()=>{await api('logout','POST');location.reload()};
+load().catch(()=>{});
+</script></body></html>

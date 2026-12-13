@@ -18,6 +18,7 @@ from app.llm import LLMUnavailable, generate_full
 from app.memory.retrieve import hybrid_search
 from app.memory.service import extract_pending
 from app.models import Lead, Memory, MemoryEvent, Message, Thread
+from evals.fixtures import SCENARIOS, when
 
 SECRET = os.environ["SESSION_SECRET"].encode()
 assert len(SECRET) >= 32, "SESSION_SECRET must be 32+ characters"
@@ -108,6 +109,67 @@ def logout(response: Response):
 def patients(user=Depends(staff), db: Session = Depends(get_db)):
     rows = db.scalars(select(Lead).where(Lead.org_id == user.org_id).order_by(Lead.created_at.desc()))
     return [{"id": str(p.id), "name": p.full_name, "phone": p.phone} for p in rows]
+
+
+@app.post("/api/demo/seed")
+def seed_demo(user=Depends(staff), db: Session = Depends(get_db)):
+    """Idempotently add three synthetic conversations only to an empty staff workspace."""
+    existing = db.scalar(select(func.count()).select_from(Lead).where(Lead.org_id == user.org_id))
+    if existing:
+        return {"seeded": 0, "reason": "workspace_not_empty", "message": "Existing patient records were left untouched."}
+
+    selected = [s for s in SCENARIOS if s["id"] in {"priya", "rahul", "meera"}]
+    created = []
+    for scenario in selected:
+        lead = Lead(
+            org_id=user.org_id,
+            full_name=scenario["name"],
+            email=f"demo-{scenario['id']}@example.com",
+            source="demo",
+            status="new",
+            profile={"demo": True},
+        )
+        db.add(lead)
+        db.flush()
+        thread = Thread(lead_id=lead.id, channel="whatsapp")
+        db.add(thread)
+        db.flush()
+        for stamp, direction, message_text in scenario["messages"]:
+            db.add(Message(
+                thread_id=thread.id,
+                lead_id=lead.id,
+                direction=direction,
+                body=message_text,
+                sent_at=when(stamp),
+            ))
+        created.append(lead)
+    db.commit()
+
+    extracted = 0
+    pending = 0
+    for lead in created:
+        try:
+            extracted += len(extract_pending(db, lead))
+        except (LLMUnavailable, ValueError):
+            db.rollback()
+            pending += 1
+
+    return {
+        "seeded": len(created),
+        "extracted": extracted,
+        "pending": pending,
+        "message": "Synthetic demo conversations are ready. Facts are generated from those conversations.",
+    }
+
+
+@app.post("/api/patients/{pid}/extract")
+def extract_patient_facts(lead: Lead = Depends(patient), user=Depends(staff), db: Session = Depends(get_db)):
+    try:
+        facts = extract_pending(db, lead)
+    except (LLMUnavailable, ValueError) as exc:
+        raise HTTPException(503, "Conversation is saved, but AI extraction is unavailable. Please retry.") from exc
+    log(db, user.email, "patient_facts_extracted", lead.id)
+    return {"extracted": len(facts)}
 
 
 @app.post("/api/patients")

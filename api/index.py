@@ -45,7 +45,7 @@ class Patient(BaseModel):
 
 class Text(BaseModel):
     text: str = Field(min_length=2, max_length=1500)
-    direction: str = Field(default='in', pattern='^(in|out|internal)
+    direction: str = Field(default='in', pattern='^(in|out|internal)$')
 
 
 def sign(value: str) -> str:
@@ -240,7 +240,6 @@ def erase(lead: Lead = Depends(patient), user=Depends(staff), db: Session = Depe
     db.execute(delete(Lead).where(Lead.id == lead.id))
     log(db, user.email, "patient_erased", lead.id)
     return {}
-)
 
 
 def sign(value: str) -> str:

@@ -109,7 +109,7 @@ def logout(response: Response):
 @app.get("/api/patients")
 def patients(user=Depends(staff), db: Session = Depends(get_db)):
     rows = db.scalars(select(Lead).where(Lead.org_id == user.org_id).order_by(Lead.created_at.desc()))
-    return [{"id": str(p.id), "name": p.full_name, "phone": p.phone} for p in rows]
+    return [{"id": str(p.id), "name": p.full_name, "phone": p.phone, "demo": p.source == "demo"} for p in rows]
 
 
 @app.post("/api/demo/seed")
@@ -191,8 +191,8 @@ def record(lead: Lead = Depends(patient), user=Depends(staff), db: Session = Dep
     notes = db.scalars(select(Message).where(Message.lead_id == lead.id).order_by(Message.sent_at))
     facts = db.scalars(select(Memory).where(Memory.scope_id == lead.id).order_by(Memory.status, Memory.created_at.desc()))
     return {"name": lead.full_name, "phone": lead.phone,
-            "notes": [{"text": n.body, "direction": n.direction, "at": n.sent_at, "pending": n.extracted_at is None} for n in notes],
-            "facts": [{"id": str(f.id), "text": f.content, "status": f.status} for f in facts]}
+            "notes": [{"id": str(n.id), "text": n.body, "direction": n.direction, "at": n.sent_at, "pending": n.extracted_at is None} for n in notes],
+            "facts": [{"id": str(f.id), "text": f.content, "status": f.status, "kind": f.kind, "source_message_id": str(f.source_message_id) if f.source_message_id else None, "superseded_by": str(f.superseded_by) if f.superseded_by else None} for f in facts]}
 
 
 @app.post("/api/patients/{pid}/notes")
@@ -204,11 +204,7 @@ def add_note(body: Text, lead: Lead = Depends(patient), user=Depends(staff), db:
         db.flush()
     db.add(Message(thread_id=thread.id, lead_id=lead.id, direction=body.direction, body=body.text, sent_at=datetime.now(timezone.utc)))
     log(db, user.email, "note_added", lead.id)
-    try:
-        extract_pending(db, lead)
-    except (LLMUnavailable, ValueError):
-        raise HTTPException(503, "Note saved, but the AI is busy. It will be processed with your next note.")
-    return {}
+    return {"saved": True, "pending": True}
 
 
 @app.post("/api/patients/{pid}/facts/{fid}/reject")
@@ -228,7 +224,7 @@ def ask(body: Text, lead: Lead = Depends(patient), user=Depends(staff), db: Sess
                                system="Answer briefly using only the recorded facts. If they do not say, say so. Never give medical advice.")
     except LLMUnavailable:
         raise HTTPException(503, "The AI is busy. Try again in a minute.")
-    return {"answer": result.text, "sources": [h.memory.content for h in hits]}
+    return {"answer": result.text, "sources": [h.memory.content for h in hits], "evidence": [{"id": str(h.memory.id), "text": h.memory.content, "kind": h.memory.kind} for h in hits]}
 
 
 @app.delete("/api/patients/{pid}")

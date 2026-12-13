@@ -8,7 +8,7 @@ flowchart LR
       Gmail[Gmail sync<br/>OAuth2 + PKCE, historyId cursor]
     end
     API[FastAPI REST API]
-    UI[Web UI /ui]
+    UI[Local development UI /ui]
     DB[(PostgreSQL + pgvector)]
     Q[[Job queue<br/>jobs table, SKIP LOCKED]]
     W[Worker<br/>retries, backoff, dead-letter]
@@ -64,4 +64,5 @@ flowchart LR
 - Only text WhatsApp messages are read; other types are stored as placeholders.
 - Retrieval weights and similarity thresholds are untuned defaults.
 - The eval set is small (12 scenarios, 72 questions): it shows direction, not statistical proof.
-- The UI has no login; this is a single-organisation demo.
+- The local development UI (`app/static/` served at `/ui/`) has no staff-login layer and is intended for development/test data only. The separate Vercel workspace (`web/index.html` + `api/index.py`) uses signed staff sessions and clinic-scoped patient routes.
+- The hosted Vercel frontend does not expose every tool, integration, job, or evaluation endpoint in the extended local API; refer to the README for the deployed feature list.

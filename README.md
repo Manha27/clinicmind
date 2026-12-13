@@ -1,333 +1,179 @@
-# ClinicMind — LLM Memory Layer and Agent Tools for a Clinic CRM
+# ClinicMind
 
-ClinicMind is a clinic-enquiry CRM backend with an AI memory layer, retrieval pipeline, integrations, and tools that can be used by an AI agent.
+**Clinic CRM with persistent AI memory and context-aware assistance**
 
-It is designed to address a common problem in clinic communication: useful context gets scattered across conversations. For example, a patient may mention a treatment preference, change their budget, or update their availability. ClinicMind stores relevant facts, tracks changes, and retrieves useful context when an assistant needs to respond.
+[Live ClinicMind demo](https://clinicmind-ten.vercel.app) · [Architecture](docs/architecture.md) · [Recorded memory evaluation](evals/output/report.md)
 
-**Project scope:** This is an educational software prototype using synthetic demonstration data. It is not a medical device or a system for making clinical decisions.
+ClinicMind is a clinic-enquiry CRM prototype that helps staff retain useful context across patient conversations. It extracts structured facts from messages, reconciles changes instead of silently overwriting history, retrieves relevant active memories, and supports questions grounded in recorded information.
 
-## Key features
+The live demo uses a **staff-authenticated, clinic-scoped workspace** with synthetic patient scenarios. ClinicMind is an engineering demonstration, **not a medical device or a production patient-record system**. Do not add identifiable patient information to the public demo.
 
-| Component | Implementation |
-|---|---|
-| CRM backend | FastAPI endpoints for leads, conversations and messages |
-| Database | PostgreSQL, SQLAlchemy and Alembic migrations |
-| Memory extraction | Gemini-powered fact extraction with Pydantic schema validation |
-| Memory reconciliation | ADD, SUPERSEDE and NOOP decisions, with historical records |
-| Retrieval | Hybrid retrieval using semantic similarity, keyword matching, recency and importance |
-| Embeddings | PostgreSQL with pgvector |
-| Context construction | Token-budgeted context supplied to the assistant |
-| Background processing | PostgreSQL-backed job queue, worker, retries, backoff and stale-job recovery |
-| Integrations | Gmail OAuth sync, Slack alerts, Google Docs and webhook integrations |
-| Webhook security | HMAC-SHA256 verification, replay protection and database-backed idempotency |
-| Agent tools | Function-calling assistant and Model Context Protocol (MCP) server |
-| Evaluation | Synthetic scenarios comparing full-history, summary and memory-based approaches |
-| Tests | Automated pytest suite |
+## Live demo
 
-## Memory pipeline
+**https://clinicmind-ten.vercel.app**
+
+The hosted Vercel application requires a staff login. Credentials are **not public**; a recruiter needs an authorized demo account rather than your personal password. New staff accounts are provisioned with the local `scripts.add_staff` command against the connected database (see [hosted setup](CLINIC.md)).
+
+When an authenticated clinic workspace has no patients, the application attempts to add three fictional patients and their conversation histories. It then attempts fact extraction; extracted memories require working Gemini configuration, and any unsuccessful extraction can be retried from the conversation. Seeding is not a guarantee that every memory will already exist.
+
+### What staff can do in the hosted workspace
+
+| Section | Available workflow |
+| --- | --- |
+| Overview | Search the patient directory, select a record, create a patient record with recorded consent |
+| Conversations | Read saved patient, clinic, and internal messages; add messages; manually trigger fact extraction |
+| Patients | Browse and open clinic-scoped records |
+| Patient memory | Inspect active, superseded, and rejected memories; reject incorrect facts |
+| Memory activity | Inspect recorded reconciliation events (ADD / SUPERSEDE / NOOP) for a selected patient |
+| Follow-ups | Create and complete patient-specific tasks, including tasks based on extracted commitments |
+| Integrations | View recorded Google connection status and links to documented integration capabilities |
+| AI assistant | Ask questions about the selected patient using retrieved memories; unknown details should be acknowledged rather than invented |
+
+The hosted UI deliberately **does not include a separate Evaluation tab, a Load Demo Patients button, dashboard statistic cards, or a retrieved-context list under assistant answers**. Evaluation remains available through the repository. Integrations shown as code capabilities must not be confused with live connected accounts.
+
+### Suggested demonstration
+
+1. Sign in with an authorized demo staff account and select a **synthetic** patient, for example Priya Sharma.
+2. Read an existing conversation and review the current extracted memories.
+3. Add a message changing a preference or budget, then use **Extract facts from this conversation**.
+4. Inspect the active and superseded memories and the reconciliation activity.
+5. Ask the AI assistant for the current preference, and then ask for a fact missing from the record to test abstention.
+6. Create a follow-up task and mark it complete.
+
+An actual SUPERSEDE event depends on the extraction/reconciliation outcome. The CLI's `--stepwise` synthetic replay can demonstrate the history of changed facts more deterministically than seeding an entire conversation at once.
+
+## How memory works
 
 ```text
-Conversation
-     |
-     v
-LLM fact extraction
-     |
-     v
-Pydantic schema validation
-     |
-     v
-Memory reconciliation
-  /       |        \
- ADD   SUPERSEDE   NOOP
-  \       |        /
-     v
-PostgreSQL + pgvector
-     |
-     v
-Hybrid retrieval
-     |
-     v
-Token-budgeted context
-     |
-     v
-Assistant response
+Messages from patient / clinic / staff
+                  |
+          Gemini fact extraction
+          + Pydantic validation
+                  |
+          Memory reconciliation
+           ADD / SUPERSEDE / NOOP
+                  |
+        PostgreSQL + pgvector
+                  |
+          Hybrid memory retrieval
+                  |
+         Context-aware assistance
 ```
 
-The reconciliation stage is important because memories can change. A newer fact can supersede an older one without losing the historical record.
+- **Structured extraction:** Selects explicitly supported facts, preferences and commitments from conversation text.
+- **Reconciliation:** Preserves history when a fact is replaced; inactive and rejected memories are excluded from normal retrieval.
+- **Retrieval:** Combines vector similarity, keyword matching, recency and importance to surface active context.
+- **Agent tools and MCP:** A separate, more extensive FastAPI backend includes function-calling operations, a shared tool layer and an MCP server. Those tools are **not all interactive features of the hosted Vercel page**.
+- **Integrations and background work:** The local backend contains Gmail/Google Docs OAuth, Slack, WhatsApp and webhook adapters, plus a PostgreSQL-backed job worker. These require separate credentials and services; they are not automatically connected in the public demo.
 
-## Agent and MCP integration
+## Two application entry points
 
-ClinicMind exposes a shared tool layer to both its built-in function-calling assistant and an MCP server.
+This repository intentionally retains **two different API/UI entry points**, which should not be confused.
 
-This separates the business operations from the model interface. An agent can call supported tools rather than directly manipulating the database.
+| | Hosted recruiter demo | Local development / extended integrations |
+| --- | --- | --- |
+| Entry point | `api/index.py` | `app/main.py` |
+| Frontend | `web/index.html` | `app/static/index.html` |
+| Typical URL | [clinicmind-ten.vercel.app](https://clinicmind-ten.vercel.app) | `http://127.0.0.1:8000/ui/` |
+| Authentication | Signed, HTTP-only staff session cookie | Separate local development API; not equivalent to hosted staff authentication |
+| Features | Patient workspace, conversation notes, memory review, tasks, grounded questions | Extended API routers, integrations, jobs, MCP, evaluation-related endpoints |
 
-External actions that require approval should remain subject to human confirmation.
+**For recruiters, share the Vercel URL.** The older local interface and its tested routers remain because they underpin separate development and integration workflows; do not treat their features as deployed in the Vercel frontend.
 
-## Evaluation
+## Tech stack
 
-The evaluation framework uses synthetic patient scenarios and questions to compare:
+Python, FastAPI, PostgreSQL, SQLAlchemy, Alembic, pgvector, Pydantic, Gemini, HTML/CSS/JavaScript, Model Context Protocol (MCP), Docker Compose and pytest.
 
-- Full conversation history
-- Summary-based context
-- Memory-based retrieval
+## Getting started locally
 
-It measures answer accuracy, stale-answer behavior, prompt-token usage and latency. The latest local evaluation dataset contains **12 scenarios and 72 questions**.
+Requires Python 3.12 (recommended), PostgreSQL with pgvector (the included Docker Compose file can start this), and relevant environment variables.
 
-Run the evaluation using:
+```powershell
+git clone https://github.com/Manha27/clinicmind.git
+cd clinicmind
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+copy .env.example .env
+docker compose up -d
+alembic upgrade head
+python -m app.seed
+python -m scripts.seed_demo
+python -m uvicorn app.main:app --reload
+```
+
+Edit `.env` before starting migrations and the API. At minimum supply `DATABASE_URL`, a real `GEMINI_API_KEY` for extraction/answers, and appropriately random webhook/integration secrets where those features are enabled. The example values are placeholders, **not secure production settings**.
+
+Open `http://127.0.0.1:8000/ui/` for the **local** application or `http://127.0.0.1:8000/docs` for its API explorer. The local demo-seeding script queues extraction; start the worker in a second terminal:
+
+```powershell
+python -m app.worker
+```
+
+For memory updates that explicitly replay a fictional patient's changed preference over time, use `python -m scripts.seed_demo --stepwise` in an appropriate test workspace. Avoid `--reset` on any database with data you need to keep.
+
+### Hosted staff setup
+
+The hosted Vercel application needs a PostgreSQL/pgvector database with migrations, `SESSION_SECRET`, `DATABASE_URL` and the appropriate model configuration. Provision staff with:
+
+```powershell
+python -m scripts.add_staff demo@example.com "Demo Clinic"
+```
+
+This script securely prompts for a password. Do not share your own credentials in GitHub, screenshots, application source or public recruiter materials. See [CLINIC.md](CLINIC.md) for deployment and privacy prerequisites.
+
+### Optional integrations
+
+See [docs/SETUP.md](docs/SETUP.md) for local Gmail/Google Docs, Slack, WhatsApp webhook, background worker and MCP configuration. These are separate capabilities that require credentials and explicit setup; the hosted Integrations page does not authenticate every provider.
+
+## Tests and evaluation
+
+With the test PostgreSQL database available:
+
+```powershell
+python -m pytest -q
+```
+
+GitHub Actions runs the test suite against PostgreSQL with pgvector. Routine tests mock external model and integration calls where needed.
+
+The evaluation harness provides **12 synthetic scenarios / 72 questions** across full-history, summary and memory retrieval strategies. The checked-in sample report covers **only 2 scenarios / 12 questions for the memory strategy**:
+
+| Recorded metric | Value |
+| --- | --- |
+| Answer accuracy | 12/12 (100%) |
+| Stale-answer rate | 0% |
+| Average prompt tokens | 448 |
+| Median end-to-end latency | 5,382 ms |
+
+These numbers come from [the recorded report](evals/output/report.md). They are **small-scale synthetic results, not live dashboard analytics or proof of production accuracy**, and the report does not provide a completed comparison with the other strategies.
+
+A small evaluation run:
 
 ```powershell
 python -m evals.run --leads 2 --strategies memory --sleep 2
 ```
-The committed sample report was generated using `--leads 2`, so it
-covers 2 scenarios and 12 questions. It is a quick demonstration run,
-not a full 72-question evaluation. The complete fixture dataset contains
-12 scenarios and 72 questions.
 
-The evaluation command above runs the memory strategy for a small number of leads; use the evaluation runner's supported options when comparing strategies.
+Other evaluation strategies and full scenarios are implemented in `evals/`, but require appropriate runtime configuration and API access.
 
-Evaluation results depend on the dataset, model, configuration and environment. They should not be interpreted as clinical performance.
-
-## Tech stack
-
-- Python
-- FastAPI
-- PostgreSQL
-- SQLAlchemy and Alembic
-- pgvector
-- Gemini API
-- Pydantic
-- MCP
-- Docker Compose
-- pytest
-
-## Setup — Windows PowerShell
-
-### 1. Clone the repository
-
-```powershell
-git clone https://github.com/Manha27/clinicmind.git
-cd clinicmind
-```
-
-### 2. Create and activate a virtual environment
-
-```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
-
-```powershell
-pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-```powershell
-copy .env.example .env
-```
-
-Add the required configuration to `.env`, including the Gemini API key and webhook secret. Configure integration credentials only if you intend to test those integrations.
-
-Never commit `.env` or API credentials.
-
-### 5. Start the database
-
-```powershell
-docker compose up -d
-```
-
-### 6. Apply database migrations
-
-```powershell
-alembic upgrade head
-```
-
-### 7. Seed demonstration data
-
-```powershell
-python -m app.seed
-python -m scripts.seed_demo
-```
-
-Use only synthetic demonstration data.
-
-### 8. Start the API
-
-```powershell
-uvicorn app.main:app --reload
-```
-
-Open:
-
-- Application UI: `http://127.0.0.1:8000/ui/`
-- API documentation: `http://127.0.0.1:8000/docs`
-
-### 9. Start the background worker
-
-In a second terminal, activate the virtual environment and run:
-
-```powershell
-python -m app.worker
-```
-
-The worker processes queued jobs, including message-to-memory processing.
-
-## Setup — Linux (Ubuntu)
-
-The following instructions use Ubuntu with Python 3.10+ (Python 3.12 is recommended), Docker Engine and the Docker Compose plugin.
-
-### 1. Install system prerequisites
-
-```bash
-sudo apt update
-sudo apt install -y git python3 python3-venv python3-pip
-```
-
-Install Docker Engine and the Docker Compose plugin using the [official Docker instructions](https://docs.docker.com/engine/install/ubuntu/). Confirm that both are available:
-
-```bash
-docker --version
-docker compose version
-```
-
-If your user does not have permission to run Docker, follow Docker's post-installation steps or prefix Docker commands with `sudo`.
-
-### 2. Clone the repository
-
-```bash
-git clone https://github.com/Manha27/clinicmind.git
-cd clinicmind
-```
-
-### 3. Create and activate a virtual environment
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Upgrade pip and install the project dependencies:
-
-```bash
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-```bash
-cp .env.example .env
-nano .env
-```
-
-Set at least a valid `GEMINI_API_KEY` and a non-placeholder `WEBHOOK_SECRET`. The example `DATABASE_URL` matches the database service in the supplied Docker Compose file. Configure optional integration credentials only when using those integrations.
-
-Keep `.env` private; never commit API keys or secrets.
-
-### 5. Start PostgreSQL with pgvector
-
-```bash
-docker compose up -d
-docker compose ps
-```
-
-### 6. Apply migrations and seed synthetic demo data
-
-```bash
-alembic upgrade head
-python -m app.seed
-python -m scripts.seed_demo
-```
-
-Use only synthetic demonstration data.
-
-### 7. Start the API
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Open the UI at `http://127.0.0.1:8000/ui/` or the API documentation at `http://127.0.0.1:8000/docs`.
-
-### 8. Start the background worker
-
-Open a second terminal, navigate to the project directory, and activate the environment:
-
-```bash
-cd clinicmind
-source .venv/bin/activate
-python -m app.worker
-```
-
-### 9. Run tests
-
-With the database container running, create the test database if it does not already exist:
-
-```bash
-docker exec -it clinicmind-db psql -U clinicmind -d clinicmind -c "CREATE DATABASE clinicmind_test;"
-python -m pytest -q
-```
-
-The automated tests use mocked model and integration responses where appropriate, so routine test execution does not require live third-party services.
-
-## Tests
-
-Create the test database if it does not already exist:
-
-```powershell
-docker exec -it clinicmind-db psql -U clinicmind -d clinicmind -c "CREATE DATABASE clinicmind_test;"
-```
-
-Run:
-
-```powershell
-python -m pytest -q
-```
-
-The automated tests use mocked model and integration responses where appropriate, avoiding dependence on live third-party services for routine test execution.
-
-## Repository structure
+## Repository guide
 
 ```text
-app/            API, memory pipeline, jobs, integrations, tools and UI
-mcp_server/     MCP server
-evals/          Synthetic evaluation scenarios, scoring and runner
-scripts/        Demo seeding and utility scripts
-migrations/     Alembic database migrations
-tests/          Automated tests
-docs/           Architecture and setup documentation
+api/index.py, web/index.html   Vercel-hosted staff workspace
+app/main.py, app/static/       Local extended API and development UI
+app/memory/                    Extraction, reconciliation, retrieval, context
+app/routers/, app/jobs/        Extended API routes and background work
+app/integrations/              Gmail, Google Docs, Slack, OAuth and HTTP helpers
+app/tools.py, app/agent.py     Shared agent tools and function calling
+mcp_server/                    MCP tool server
+migrations/                    Alembic database schema migrations
+evals/                         Synthetic questions, scoring, recorded results
+scripts/                       Staff provisioning, synthetic seeding, utilities
+tests/                         API and memory tests
+docs/                          Architecture and optional integration setup
 ```
 
-## Limitations
+## Scope and limitations
 
-- The project uses synthetic demonstration data.
-- LLM extraction and generated answers can be incorrect.
-- Retrieval quality depends on the quality of extracted facts and available conversation context.
-- External integrations require their own credentials and configuration.
-- The prototype is not validated for clinical use or regulated medical workflows.
+ClinicMind has not been validated for real clinical operations, diagnosis or treatment decisions. Model extraction and answers can be wrong or unavailable; the assistant's abstention behavior is a design goal rather than a guarantee. Some integrations require separate configuration, tokens and a running background worker. Production use would require additional access controls, auditing, security review, backups, healthcare/privacy compliance assessment and formal evaluation on appropriately governed data.
 
-## Future improvements
-
-- Broader evaluation across more varied conversation scenarios.
-- Better retrieval and memory-conflict evaluation.
-- More robust observability for background jobs and integrations.
-- Improved permission controls and auditability.
-- Additional failure and recovery tests.
-
-## Demo
-
-A useful demonstration sequence is:
-
-1. Open a synthetic lead and inspect its conversation.
-2. Add a new fact and show how it is extracted into memory.
-3. Change a fact and demonstrate the superseding behavior.
-4. Ask the assistant a question that requires retrieving stored context.
-5. Inspect the context supplied to the assistant.
-6. Show the MCP tools and evaluation interface.
-
-For architecture and integration details, see:
-
-- `docs/architecture.md`
-- `docs/SETUP.md`
+For the architecture and engineering tradeoffs, see [docs/architecture.md](docs/architecture.md).

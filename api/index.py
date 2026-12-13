@@ -190,7 +190,7 @@ def record(lead: Lead = Depends(patient), user=Depends(staff), db: Session = Dep
     notes = db.scalars(select(Message).where(Message.lead_id == lead.id).order_by(Message.sent_at))
     facts = db.scalars(select(Memory).where(Memory.scope_id == lead.id).order_by(Memory.status, Memory.created_at.desc()))
     return {"name": lead.full_name, "phone": lead.phone,
-            "notes": [{"text": n.body, "at": n.sent_at, "pending": n.extracted_at is None} for n in notes],
+            "notes": [{"text": n.body, "direction": n.direction, "at": n.sent_at, "pending": n.extracted_at is None} for n in notes],
             "facts": [{"id": str(f.id), "text": f.content, "status": f.status} for f in facts]}
 
 

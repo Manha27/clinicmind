@@ -14,10 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.clinic_tables import audit, logins
 from app.db import get_db
-from app.llm import LLMUnavailable, generate_full
+from app.llm import LLMUnavailable, generate_full, estimate_cost
 from app.memory.retrieve import hybrid_search
 from app.memory.service import extract_pending
-from app.models import Lead, Memory, MemoryEvent, Message, Thread
+from app.models import Lead, Memory, MemoryEvent, Message, Thread, Task, IntegrationAccount
 from evals.fixtures import SCENARIOS, when
 
 SECRET = os.environ["SESSION_SECRET"].encode()
@@ -224,7 +224,7 @@ def ask(body: Text, lead: Lead = Depends(patient), user=Depends(staff), db: Sess
                                system="Answer briefly using only the recorded facts. If they do not say, say so. Never give medical advice.")
     except LLMUnavailable:
         raise HTTPException(503, "The AI is busy. Try again in a minute.")
-    return {"answer": result.text, "sources": [h.memory.content for h in hits], "evidence": [{"id": str(h.memory.id), "text": h.memory.content, "kind": h.memory.kind} for h in hits]}
+    return {"metrics": {"model": result.model, "latency_ms": result.latency_ms, "prompt_tokens": result.prompt_tokens, "completion_tokens": result.completion_tokens, "estimated_cost_usd": estimate_cost(result.prompt_tokens, result.completion_tokens)}, "answer": result.text, "sources": [h.memory.content for h in hits], "evidence": [{"id": str(h.memory.id), "text": h.memory.content, "kind": h.memory.kind} for h in hits]}
 
 
 @app.delete("/api/patients/{pid}")
@@ -233,6 +233,43 @@ def erase(lead: Lead = Depends(patient), user=Depends(staff), db: Session = Depe
     db.execute(delete(MemoryEvent).where(MemoryEvent.memory_id.in_(ids)))
     db.execute(update(Memory).where(Memory.id.in_(ids)).values(superseded_by=None))
     db.execute(delete(Memory).where(Memory.id.in_(ids)))
+    db.execute(delete(Task).where(Task.lead_id == lead.id, Task.org_id == lead.org_id))
     db.execute(delete(Lead).where(Lead.id == lead.id))
     log(db, user.email, "patient_erased", lead.id)
     return {}
+
+
+@app.get("/api/patients/{pid}/activity")
+def activity(lead: Lead = Depends(patient), db: Session = Depends(get_db)):
+    rows = db.scalars(select(MemoryEvent).join(Memory, Memory.id == MemoryEvent.memory_id).where(Memory.scope_id == lead.id, Memory.org_id == lead.org_id, Memory.scope == "lead").order_by(MemoryEvent.id.desc()).limit(100))
+    return [{"op": e.op, "reason": e.reason, "before": e.before, "after": e.after, "at": e.created_at} for e in rows]
+
+
+@app.get("/api/patients/{pid}/tasks")
+def list_tasks(lead: Lead = Depends(patient), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Task).where(Task.lead_id == lead.id, Task.org_id == lead.org_id).order_by(Task.created_at.desc()))
+    return [{"id": str(t.id), "title": t.title, "status": t.status} for t in rows]
+
+
+@app.post("/api/patients/{pid}/tasks")
+def create_task(body: Text, lead: Lead = Depends(patient), db: Session = Depends(get_db)):
+    task = Task(org_id=lead.org_id, lead_id=lead.id, title=body.text)
+    db.add(task)
+    db.commit()
+    return {"id": str(task.id)}
+
+
+@app.post("/api/patients/{pid}/tasks/{tid}/done")
+def complete_task(tid: uuid.UUID, lead: Lead = Depends(patient), db: Session = Depends(get_db)):
+    task = db.scalar(select(Task).where(Task.id == tid, Task.lead_id == lead.id, Task.org_id == lead.org_id))
+    if not task:
+        raise HTTPException(404, "Task not found")
+    task.status = "done"
+    db.commit()
+    return {}
+
+
+@app.get("/api/integration-status")
+def integration_status(user=Depends(staff), db: Session = Depends(get_db)):
+    rows = db.scalars(select(IntegrationAccount).where(IntegrationAccount.org_id == user.org_id))
+    return {"accounts": [{"provider": a.provider, "status": a.status} for a in rows]}

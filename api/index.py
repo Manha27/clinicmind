@@ -115,17 +115,16 @@ def patients(user=Depends(staff), db: Session = Depends(get_db)):
 @app.post("/api/demo/seed")
 def seed_demo(user=Depends(staff), db: Session = Depends(get_db)):
     """Idempotently add three synthetic conversations only to an empty staff workspace."""
-    existing = db.scalar(select(func.count()).select_from(Lead).where(Lead.org_id == user.org_id))
-    if existing:
-        return {"seeded": 0, "reason": "workspace_not_empty", "message": "Existing patient records were left untouched."}
-
     selected = [s for s in SCENARIOS if s["id"] in {"priya", "rahul", "meera"}]
     created = []
     for scenario in selected:
+        demo_email = f"demo-{scenario['id']}@example.com"
+        if db.scalar(select(Lead.id).where(Lead.org_id == user.org_id, Lead.email == demo_email)):
+            continue
         lead = Lead(
             org_id=user.org_id,
             full_name=scenario["name"],
-            email=f"demo-{scenario['id']}@example.com",
+            email=demo_email,
             source="demo",
             status="new",
             profile={"demo": True},
@@ -144,6 +143,8 @@ def seed_demo(user=Depends(staff), db: Session = Depends(get_db)):
                 sent_at=when(stamp),
             ))
         created.append(lead)
+    if not created:
+        return {"seeded": 0, "extracted": 0, "pending": 0, "message": "Demo patients are already present; no duplicate records were created."}
     db.commit()
 
     extracted = 0

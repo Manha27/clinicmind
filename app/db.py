@@ -6,7 +6,11 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import settings
 
-engine = create_engine(settings.database_url)
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    connect_args={"prepare_threshold": None},  # works behind a connection pooler
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 

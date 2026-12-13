@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parent.parent  # the project folder, wherever Python is started from
@@ -8,6 +9,12 @@ ROOT = Path(__file__).resolve().parent.parent  # the project folder, wherever Py
 class Settings(BaseSettings):
     database_url: str
     webhook_secret: str
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, v: str) -> str:
+        # hosts such as Neon hand out postgresql:// URLs; SQLAlchemy needs the driver named
+        return v.replace("postgresql://", "postgresql+psycopg://", 1)
 
     # LLM (defaults keep tests and CI working without a key)
     gemini_api_key: str = ""

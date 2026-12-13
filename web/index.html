@@ -61,7 +61,7 @@ input,textarea{width:100%;border:1px solid #dce6e2;border-radius:9px;padding:10p
 
   </aside>
   <div class="main">
-    <header class="topbar"><div class="crumb">Workspace&nbsp; / &nbsp;<b id="crumb">Overview</b></div><div class="top-actions"><div class="secure"><i class="dot"></i> Private clinic workspace</div><div class="avatar" id="userAvatar">S</div><button id="signOut" class="btn secondary small">Sign out</button></div></header>
+    <header class="topbar"><div class="crumb">Workspace&nbsp; / &nbsp;<b id="crumb">Overview</b></div><div class="top-actions"><div class="avatar" id="userAvatar">S</div><button id="signOut" class="btn secondary small">Sign out</button></div></header>
     <main class="content">
       <section id="overviewView">
         <div class="page-head"><div><div class="eyebrow">Clinic operations</div><h1>Good to see you.</h1><p class="sub">A focused view of your patient records and clinical conversations.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="seedDemo">Load demo patients</button><button class="btn" id="newPatientTop">＋ Add patient</button></div></div>
@@ -221,8 +221,8 @@ $('newPatientTop').onclick=openModal;$('newPatientPage').onclick=openModal;$('ca
 $('patientModal').onclick=e=>{if(e.target===$('patientModal'))closeModal()};
 $('patientForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const p=await api('patients','POST',{name:$('patientName').value.trim(),phone:$('patientPhone').value.trim(),consent:$('patientConsent').checked});closeModal();await loadPatients();await selectPatient(p.id);setView('overview');toast('Patient record created.')}catch(err){toast(err.message,true)}finally{b.disabled=false}};
 $('signOut').onclick=async()=>{try{await api('logout','POST',{});selectedId=null;record=null;showLogin()}catch(e){toast(e.message,true)}};
-$('loginForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$('loginError').textContent='';try{await api('login','POST',{email:$('email').value,password:$('password').value});$('loginForm').reset();showApp();await loadPatients();setView('overview')}catch(err){$('loginError').textContent=err.message}finally{b.disabled=false}};
-async function start(){try{await api('patients');showApp();await loadPatients();setView('overview')}catch(e){if(e.message.includes('sign in')||e.message.includes('session'))showLogin();else{showLogin();$('loginError').textContent=e.message}}}
+$('loginForm').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$('loginError').textContent='';try{await api('login','POST',{email:$('email').value,password:$('password').value});$('loginForm').reset();showApp();await loadPatients();if(!patients.length){const seeded=await api('demo/seed','POST',{});await loadPatients();if(seeded.seeded)toast('Demo workspace ready: '+seeded.seeded+' synthetic patients and '+seeded.extracted+' extracted facts.')}setView('overview')}catch(err){$('loginError').textContent=err.message}finally{b.disabled=false}};
+async function start(){try{await api('patients');showApp();await loadPatients();if(!patients.length){const seeded=await api('demo/seed','POST',{});await loadPatients();if(seeded.seeded)toast('Demo workspace ready: '+seeded.seeded+' synthetic patients and '+seeded.extracted+' extracted facts.')}setView('overview')}catch(e){if(e.message.includes('sign in')||e.message.includes('session'))showLogin();else{showLogin();$('loginError').textContent=e.message}}}
 start();
 </script>
 </body>

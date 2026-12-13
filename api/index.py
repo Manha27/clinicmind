@@ -58,11 +58,21 @@ def log(db, email, action, lead_id=None):
 
 
 def staff(request: Request, db: Session = Depends(get_db)):
-    uid, _, rest = request.cookies.get("cm", "").partition(".")
-    expires, _, signature = rest.partition(".")
-    if not hmac.compare_digest(signature.encode(), sign(f"{uid}.{expires}").encode()) or int(expires) < time.time():
+    """Reject absent, expired and malformed sessions as ordinary 401 responses."""
+    uid, separator, rest = request.cookies.get("cm", "").partition(".")
+    expires, second_separator, signature = rest.partition(".")
+    if not (separator and second_separator and signature and expires.isdecimal()):
         raise HTTPException(401, "Please sign in")
-    user = db.execute(select(logins).where(logins.c.id == uuid.UUID(uid))).first()
+    try:
+        user_id = uuid.UUID(uid)
+        expiry = int(expires)
+    except (ValueError, AttributeError):
+        raise HTTPException(401, "Please sign in") from None
+    if expiry < time.time() or not hmac.compare_digest(
+        signature, sign(f"{uid}.{expires}")
+    ):
+        raise HTTPException(401, "Please sign in")
+    user = db.execute(select(logins).where(logins.c.id == user_id)).first()
     if not user:
         raise HTTPException(401, "Please sign in")
     return user

@@ -38,7 +38,7 @@ input,textarea{width:100%;border:1px solid #dce6e2;border-radius:9px;padding:10p
 <body>
 <div id="loginView" class="login-screen" hidden>
   <div class="login-card">
-    <div class="brand"><div class="brand-mark">+</div><div><strong>ClinicMind</strong><small>Patient context workspace</small></div></div>
+    
     <h1>Welcome back</h1><p>Sign in to access your clinic's patient workspace.</p>
     <form id="loginForm">
       <label>Work email<input id="email" type="email" autocomplete="username" placeholder="you@clinic.com" required maxlength="200"></label>
@@ -53,17 +53,18 @@ input,textarea{width:100%;border:1px solid #dce6e2;border-radius:9px;padding:10p
     <div class="brand"><div class="brand-mark">+</div><div><strong>ClinicMind</strong><small>Patient context workspace</small></div></div>
     <div><div class="nav-label">Workspace</div><nav class="nav">
       <button class="active" data-view="overview"><span class="ico">▦</span>Overview</button>
+      <button data-view="conversations"><span class="ico">▤</span>Conversations</button>
       <button data-view="patients"><span class="ico">♙</span>Patients</button>
       <button data-view="memory"><span class="ico">◈</span>Patient memory</button>
       <button data-view="assistant"><span class="ico">✳</span>AI assistant</button>
     </nav></div>
-    <div class="side-bottom">A clearer picture of every patient.<br><span class="clinic-tag"><i class="dot"></i> Secure staff workspace</span></div>
+
   </aside>
   <div class="main">
     <header class="topbar"><div class="crumb">Workspace&nbsp; / &nbsp;<b id="crumb">Overview</b></div><div class="top-actions"><div class="secure"><i class="dot"></i> Private clinic workspace</div><div class="avatar" id="userAvatar">S</div><button id="signOut" class="btn secondary small">Sign out</button></div></header>
     <main class="content">
       <section id="overviewView">
-        <div class="page-head"><div><div class="eyebrow">Clinic operations</div><h1>Good to see you.</h1><p class="sub">A focused view of your patient records and clinical conversations.</p></div><button class="btn" id="newPatientTop">＋ Add patient</button></div>
+        <div class="page-head"><div><div class="eyebrow">Clinic operations</div><h1>Good to see you.</h1><p class="sub">A focused view of your patient records and clinical conversations.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="seedDemo">Load demo patients</button><button class="btn" id="newPatientTop">＋ Add patient</button></div></div>
         <div class="grid">
           <article class="stat"><div class="stat-top"><span>Patients in workspace</span><span class="stat-icon">♙</span></div><div class="stat-value" id="patientCount">—</div><div class="stat-note">Records available to your clinic</div></article>
           <article class="stat"><div class="stat-top"><span>Selected patient notes</span><span class="stat-icon">▤</span></div><div class="stat-value" id="noteCount">—</div><div class="stat-note">Saved conversation entries</div></article>
@@ -73,6 +74,13 @@ input,textarea{width:100%;border:1px solid #dce6e2;border-radius:9px;padding:10p
         <div class="columns">
           <section class="panel"><div class="panel-head"><div><h2>Patient directory</h2><p>Choose a record to view its context</p></div><span class="badge" id="directoryCount">0 records</span></div><div class="panel-body"><div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Search patient name or phone"></div><div id="patientList" class="patient-list"><div class="empty">Loading patient records…</div></div></div></section>
           <section class="panel" id="recordPanel"><div class="record-empty"><div><div class="big-icon">✚</div><h3>Your patient workspace</h3><p>Select a patient from the directory to review saved notes, AI-extracted context and ask questions grounded in their record.</p></div></div></section>
+        </div>
+      </section>
+      <section id="conversationsView" hidden>
+        <div class="page-head"><div><div class="eyebrow">Patient communication</div><h1>Conversations</h1><p class="sub">Open a patient's saved conversation, add messages and extract useful facts.</p></div></div>
+        <div class="columns">
+          <section class="panel"><div class="panel-head"><div><h2>Patient conversations</h2><p>Select a patient to view their message history</p></div></div><div class="panel-body"><div class="search-wrap"><span>⌕</span><input id="conversationSearch" type="search" placeholder="Search patients"></div><div id="conversationPatients" class="patient-list"></div></div></section>
+          <section class="panel" id="conversationPanel"><div class="record-empty"><div><div class="big-icon">▤</div><h3>Select a conversation</h3><p>Choose a patient to read or add messages.</p></div></div></section>
         </div>
       </section>
       <section id="patientsView" hidden>
@@ -109,11 +117,11 @@ async function api(path,method='GET',body){
 function showLogin(){ $('appView').hidden=true;$('loginView').hidden=false; }
 function showApp(){ $('loginView').hidden=true;$('appView').hidden=false; }
 function setView(view){
- const names={overview:'Overview',patients:'Patients',memory:'Patient memory',assistant:'AI assistant'};
- ['overview','patients','memory','assistant'].forEach(v=>$(v+'View').hidden=v!==view);
+ const names={overview:'Overview',conversations:'Conversations',patients:'Patients',memory:'Patient memory',assistant:'AI assistant'};
+ ['overview','conversations','patients','memory','assistant'].forEach(v=>$(v+'View').hidden=v!==view);
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  $('crumb').textContent=names[view];
- if(view==='memory')renderMemory();if(view==='assistant')renderAssistant();
+ if(view==='conversations')renderConversations();if(view==='memory')renderMemory();if(view==='assistant')renderAssistant();
 }
 function renderList(target,query=''){
  const q=query.toLowerCase().trim(),filtered=patients.filter(p=>(esc(p.name)+' '+esc(p.phone)).toLowerCase().includes(q));
@@ -128,7 +136,7 @@ function renderList(target,query=''){
 }
 function refreshLists(){renderList('patientList',$('search').value);renderList('patientList2',$('search2').value);$('patientCount').textContent=patients.length;$('directoryCount').textContent=patients.length+' records';$('directoryCount2').textContent=patients.length+' records'}
 async function loadPatients(){
- patients=await api('patients');refreshLists();
+ patients=await api('patients');refreshLists();renderConversationPatients();
  if(selectedId&&patients.some(p=>p.id===selectedId))await selectPatient(selectedId,false);
  else if(selectedId){selectedId=null;record=null;renderRecordEmpty()}
 }
@@ -139,7 +147,7 @@ async function selectPatient(id,changeView=true){
  try{
   const d=await api('patients/'+id);if(selectedId!==requested)return;record=d;activeTab='notes';refreshLists();renderRecord();updateStats(d);
   if(changeView&&$('patientsView').hidden===false)setView('overview');
-  if(!$('memoryView').hidden)renderMemory();if(!$('assistantView').hidden)renderAssistant();
+  if(!$('memoryView').hidden)renderMemory();if(!$('assistantView').hidden)renderAssistant();if(!$('conversationsView').hidden)renderConversations();
  }catch(e){toast(e.message,true)}
 }
 function updateStats(d){$('noteCount').textContent=d?d.notes.length:'—';$('factCount').textContent=d?d.facts.filter(f=>f.status==='active').length:'—';$('pendingCount').textContent=d?d.notes.filter(n=>n.pending).length:'—'}
@@ -156,14 +164,14 @@ function renderRecord(){
  panel.append(body);
 }
 function renderNotes(body){
- body.append(node('h3','section-title','Conversation notes'),node('p','helper','Add a patient message or staff note. ClinicMind will attempt to extract relevant context for review.'));
- const form=node('form','note-form'),ta=node('textarea');ta.id='noteText';ta.required=true;ta.maxLength=1500;ta.placeholder='Record a patient message or staff note…';
- const row=node('div','form-row');row.append(node('small','', 'Up to 1,500 characters'));const submit=node('button','btn small','Save note & process');submit.type='submit';row.append(submit);form.append(ta,row);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await api('patients/'+selectedId+'/notes','POST',{text:ta.value});toast('Note saved and AI processing completed.');await selectPatient(selectedId,false)}catch(err){toast(err.message,true);await selectPatient(selectedId,false)}finally{submit.disabled=false}};body.append(form);
+ body.append(node('h3','section-title','Conversation history'),node('p','helper','Messages are stored against this patient. Add a patient message or a clinic reply, then extract facts from the full conversation.'));
+ const form=node('form','note-form'),direction=node('select');direction.innerHTML='<option value="in">Patient message</option><option value="out">Clinic reply</option><option value="internal">Staff note</option>';const ta=node('textarea');ta.id='noteText';ta.required=true;ta.maxLength=1500;ta.placeholder='Record a patient message or staff note…';
+ const row=node('div','form-row');row.append(node('small','', 'Up to 1,500 characters'));const submit=node('button','btn small','Add to conversation');submit.type='submit';row.append(submit);form.append(direction,ta,row);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await api('patients/'+selectedId+'/notes','POST',{text:ta.value,direction:direction.value});toast('Message saved to conversation.');await selectPatient(selectedId,false)}catch(err){toast(err.message,true);await selectPatient(selectedId,false)}finally{submit.disabled=false}};body.append(form);
  body.append(node('div','','')).lastChild.style.height='18px';
- body.append(node('h3','section-title','Record history'));
+ const extract=node('button','btn secondary small','Extract patient facts from conversation');extract.type='button';extract.onclick=async()=>{extract.disabled=true;extract.textContent='Extracting…';try{const result=await api('patients/'+selectedId+'/extract','POST',{});toast('Extraction complete: '+result.extracted+' new facts.');await selectPatient(selectedId,false);activeTab='facts';renderRecord()}catch(err){toast(err.message,true)}finally{extract.disabled=false;extract.textContent='Extract patient facts from conversation'}};body.append(extract);body.append(node('div','','')).lastChild.style.height='14px';body.append(node('h3','section-title','Saved messages'));
  const stack=node('div','stack');
- if(!record.notes.length)stack.append(node('div','empty','No notes have been added to this record yet.'));
- [...record.notes].reverse().forEach(n=>{const card=node('article','note'),top=node('div','note-top');top.append(node('span','',n.at?new Date(n.at).toLocaleString():'Date unavailable'));if(n.pending)top.append(node('span','pending','AI processing pending'));card.append(top,node('p','',n.text));stack.append(card)});body.append(stack);
+ if(!record.notes.length)stack.append(node('div','empty','No messages yet. Add the first conversation message above.'));
+ [...record.notes].reverse().forEach(n=>{const card=node('article','note'),top=node('div','note-top');top.append(node('span','',n.at?new Date(n.at).toLocaleString():'Date unavailable'));if(n.pending)top.append(node('span','pending','AI processing pending'));top.append(node('span','badge muted',n.direction==='in'?'Patient':n.direction==='out'?'Clinic':'Staff'));card.append(top,node('p','',n.text));stack.append(card)});body.append(stack);
 }
 function renderFacts(body){
  body.append(node('h3','section-title','Extracted patient context'),node('p','helper','AI-generated suggestions. Review each fact and reject anything inaccurate before relying on it.'));
@@ -186,6 +194,25 @@ function renderAssistant(){
  $('assistantPatientTitle').textContent=record?record.name:'Select a patient';const p=$('assistantPanel');p.replaceChildren();if(!record){p.append(node('div','empty','Choose a patient from Overview or Patients to ask a question.'));return}
  renderAsk(p);
 }
+function renderConversationPatients(){
+ const box=$('conversationPatients');if(!box)return;const q=($('conversationSearch')?.value||'').toLowerCase();
+ box.replaceChildren();const list=patients.filter(p=>(p.name||'').toLowerCase().includes(q));
+ if(!list.length){box.append(node('div','empty','No patients found.'));return}
+ list.forEach(p=>{const b=node('button','patient'+(p.id===selectedId?' selected':''));b.type='button';b.append(node('span','initial',initials(p.name)));const info=node('span','patient-info');info.append(node('strong','',p.name),node('small','',p.phone||'Conversation available'));b.append(info,node('span','chev','›'));b.onclick=async()=>{await selectPatient(p.id,false);renderConversations()};box.append(b)});
+}
+function renderConversations(){
+ renderConversationPatients();const panel=$('conversationPanel');if(!panel)return;panel.replaceChildren();
+ if(!record){panel.append(node('div','record-empty','Select a patient from the list to view their conversation.'));return}
+ const head=node('div','panel-head'),who=node('div','record-head');who.append(node('span','initial',initials(record.name)));const meta=node('div');meta.append(node('h2','',record.name),node('p','',record.notes.length+' saved messages'));who.append(meta);head.append(who);panel.append(head);
+ const body=node('div','panel-body');const stack=node('div','stack');
+ if(!record.notes.length)stack.append(node('div','empty','No messages yet. Add one below.'));
+ record.notes.forEach(m=>{const c=node('article','note'),top=node('div','note-top');top.append(node('span','',m.at?new Date(m.at).toLocaleString():'Date unavailable'),node('span','badge muted',m.direction==='in'?'Patient':m.direction==='out'?'Clinic':'Staff'));c.append(top,node('p','',m.text));stack.append(c)});body.append(stack);
+ const divider=node('div','','');divider.style.height='18px';body.append(divider);
+ const form=node('form','note-form'),direction=node('select');direction.innerHTML='<option value="in">Patient message</option><option value="out">Clinic reply</option><option value="internal">Staff note</option>';const ta=node('textarea');ta.required=true;ta.maxLength=1500;ta.placeholder='Type a conversation message…';const submit=node('button','btn small','Save message');submit.type='submit';form.append(direction,ta,submit);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{await api('patients/'+selectedId+'/notes','POST',{text:ta.value,direction:direction.value});toast('Conversation message saved.');await selectPatient(selectedId,false);renderConversations()}catch(err){toast(err.message,true)}finally{submit.disabled=false}};body.append(form);
+ const extract=node('button','btn secondary small','Extract facts from this conversation');extract.style.marginTop='12px';extract.onclick=async()=>{extract.disabled=true;try{const out=await api('patients/'+selectedId+'/extract','POST',{});toast('Extracted '+out.extracted+' new facts.');await selectPatient(selectedId,false);renderConversations()}catch(err){toast(err.message,true)}finally{extract.disabled=false}};body.append(extract);panel.append(body);
+}
+$('conversationSearch').oninput=renderConversationPatients;
+$('seedDemo').onclick=async()=>{const b=$('seedDemo');b.disabled=true;b.textContent='Preparing demo…';try{const r=await api('demo/seed','POST',{});if(r.seeded){toast('Loaded '+r.seeded+' synthetic patients; '+r.extracted+' facts extracted.'+(r.pending?' '+r.pending+' need extraction retry.':''));}else toast(r.message||'Demo seed skipped.');await loadPatients();if(patients.length){await selectPatient(patients[0].id,false);setView('conversations')}}catch(e){toast(e.message,true)}finally{b.disabled=false;b.textContent='Load demo patients'}};
 function openModal(){ $('patientModal').hidden=false;$('patientName').focus() }
 function closeModal(){ $('patientModal').hidden=true;$('patientForm').reset() }
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
